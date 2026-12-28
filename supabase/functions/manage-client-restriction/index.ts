@@ -21,7 +21,7 @@ Deno.serve(async (request) => {
   if (!authorization?.startsWith("Bearer ")) return respond({ error: "Sign in as an administrator." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRoleKey = Deno.env.get("ADMIN_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) return respond({ error: "Server configuration is incomplete." }, 500);
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
