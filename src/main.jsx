@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createRoot } from "react-dom/client";
 
 const MARKETS = [
   { code: "USD", symbol: "$", rate: 1, label: "United States" },
@@ -22,31 +23,32 @@ export default function App() {
   const [selectedPuppy, setSelectedPuppy] = useState(null);
 
   const formatPrice = (usd) => {
-    const safeMarket = MARKETS.find((m) => m.code === market?.code) || MARKETS[0];
+    const safeMarket = MARKETS.find((m) => m.code === market.code) || MARKETS[0];
     const safeUsd = Number.isFinite(usd) ? usd : 0;
-    const converted = (safeUsd * safeMarket.rate).toLocaleString(undefined, {
-      maximumFractionDigits: safeMarket.code === "LRD" ? 0 : 2,
-    });
-    return `${safeMarket.symbol}${converted} ${safeMarket.code}`;
+    const converted = safeUsd * safeMarket.rate;
+
+    return `${safeMarket.symbol}${converted.toLocaleString("en-US", {
+      minimumFractionDigits: safeMarket.code === "USD" ? 0 : 2,
+      maximumFractionDigits: safeMarket.code === "USD" ? 0 : 2,
+    })}`;
   };
 
   return (
     <main style={{ maxWidth: 960, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
-      <header style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 16, marginBottom: 24 }}>
-        <div>
-          <h1 style={{ margin: 0 }}>Puppy Haven for Adoption</h1>
-          <p style={{ margin: "4px 0 0", opacity: 0.75 }}>International multi-currency adoption listings</p>
-        </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span>Currency:</span>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, marginBottom: 24 }}>
+        <h1 style={{ margin: 0 }}>Puppy Haven for Adoption</h1>
+        <label>
+          Market:{" "}
           <select
             value={market.code}
-            onChange={(e) => setMarket(MARKETS.find((m) => m.code === e.target.value) || MARKETS[0])}
-            style={{ padding: "8px 12px", borderRadius: 8 }}
+            onChange={(e) => {
+              const next = MARKETS.find((m) => m.code === e.target.value);
+              if (next) setMarket(next);
+            }}
           >
             {MARKETS.map((m) => (
               <option key={m.code} value={m.code}>
-                {m.code} — {m.label}
+                {m.label} ({m.code})
               </option>
             ))}
           </select>
@@ -55,7 +57,7 @@ export default function App() {
 
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
         {PUPPIES.map((puppy) => (
-          <article key={puppy.id} style={{ border: "1px solid #333", borderRadius: 12, padding: 16 }}>
+          <article key={puppy.id} style={{ border: "1px solid #ddd", borderRadius: 12, padding: 16 }}>
             <h2 style={{ margin: "0 0 6px" }}>{puppy.name}</h2>
             <p style={{ margin: "0 0 4px", opacity: 0.8 }}>{puppy.breed} · {puppy.age}</p>
             <p style={{ margin: "12px 0", fontSize: 18, fontWeight: 700 }}>{formatPrice(puppy.baseUsd)}</p>
@@ -71,10 +73,12 @@ export default function App() {
       </section>
 
       {selectedPuppy && (
-        <div style={{ marginTop: 24, padding: 16, borderRadius: 12, background: "#18181b", color: "#fff" }}>
+        <div style={{ marginTop: 24, padding: 16, borderRadius: 12, background: "#f5f5f5" }}>
           <strong>Inquiry started:</strong> {selectedPuppy.name} ({formatPrice(selectedPuppy.baseUsd)})
         </div>
       )}
     </main>
   );
 }
+
+createRoot(document.getElementById("root")).render(<App />);
