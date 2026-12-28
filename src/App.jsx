@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { POSTS, loadPosts, savePosts } from "./data/posts.js";
 
 const MARKETS = [
