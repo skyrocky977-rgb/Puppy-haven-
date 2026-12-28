@@ -114,6 +114,16 @@ a {
   padding: 9px 30px 9px 11px;
 }
 
+.account-nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.account-nav .manage-link {
+  white-space: nowrap;
+}
+
 .hero {
   display: grid;
   grid-template-columns: 1fr 0.92fr;
@@ -461,6 +471,215 @@ a {
   padding: 24px;
 }
 
+.account-dialog,
+.restriction-dialog,
+.inquiry-dialog {
+  width: min(100%, 480px);
+  padding: 28px;
+}
+
+.account-dialog h2,
+.inquiry-dialog h2,
+.restriction-dialog h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.account-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.account-description {
+  margin: 9px 0 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.account-form {
+  display: grid;
+  gap: 14px;
+}
+
+.account-form label {
+  display: grid;
+  gap: 6px;
+  color: #514a44;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.account-form input,
+.account-form select,
+.account-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.account-form textarea {
+  resize: vertical;
+}
+
+.account-form input[type="file"] {
+  padding: 8px;
+}
+
+.account-switch {
+  margin-top: 15px;
+}
+
+.account-message {
+  margin: 0;
+  color: #92382e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.restriction-notice {
+  display: flex;
+  align-items: start;
+  gap: 17px;
+  margin: 60px auto;
+  padding: 25px;
+  border: 1px solid #eed4cb;
+  border-radius: 14px;
+  background: #fff5f1;
+}
+
+.restriction-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #a34036;
+  color: white;
+  font-weight: 800;
+}
+
+.restriction-notice h1 {
+  margin: 0 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 25px;
+}
+
+.restriction-notice p {
+  margin: 6px 0;
+  color: #625d57;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.restriction-notice .button {
+  margin-left: auto;
+  flex: none;
+}
+
+.admin-dialog {
+  width: min(100%, 1000px);
+  padding: 24px;
+}
+
+.admin-panel {
+  margin-top: 25px;
+}
+
+.admin-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.admin-section-heading h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.restriction-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 28px;
+}
+
+.restriction-columns h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.restriction-columns h4 span {
+  margin-left: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.client-row,
+.audit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.client-row-info {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.client-row-info strong,
+.audit-row strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.client-row-info span,
+.client-row-info small,
+.audit-row span,
+.admin-hint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.audit-row {
+  align-items: start;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-hint {
+  margin: 10px 0;
+}
+
+.client-row .text-action {
+  flex: none;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+
 .manager-header {
   display: flex;
   align-items: start;
@@ -631,6 +850,14 @@ a {
     min-height: 74px;
   }
 
+  .account-nav {
+    gap: 6px;
+  }
+
+  .account-nav .manage-link {
+    font-size: 11px;
+  }
+
   .currency-picker > span {
     position: absolute;
     width: 1px;
@@ -697,6 +924,11 @@ a {
     gap: 25px;
   }
 
+  .restriction-columns {
+    grid-template-columns: 1fr;
+    gap: 23px;
+  }
+
   .managed-posts {
     border-top: 1px solid var(--line);
     padding-top: 18px;
@@ -714,6 +946,20 @@ a {
 
   .brand small {
     font-size: 10px;
+  }
+
+  .site-header {
+    flex-wrap: wrap;
+    padding: 10px 0;
+  }
+
+  .currency-picker {
+    margin-left: auto;
+  }
+
+  .account-nav {
+    width: 100%;
+    justify-content: end;
   }
 
   .section-heading {
@@ -765,6 +1011,23 @@ a {
 
   .manager-dialog {
     padding: 16px;
+  }
+
+  .account-dialog,
+  .restriction-dialog,
+  .inquiry-dialog,
+  .admin-dialog {
+    padding: 20px;
+  }
+
+  .restriction-notice {
+    flex-wrap: wrap;
+    margin: 30px auto;
+    padding: 18px;
+  }
+
+  .restriction-notice .button {
+    margin-left: 50px;
   }
 
   .form-row {

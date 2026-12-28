@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { POSTS, loadPosts, savePosts } from "./data/posts.js";
+import AccountDialog from "./components/AccountDialog.jsx";
+import ClientRestrictions from "./components/ClientRestrictions.jsx";
+import { supabase } from "./lib/supabase.js";
 
 const MARKETS = [
   { code: "USD", symbol: "$", rate: 1, label: "United States" },
@@ -115,6 +118,58 @@ export default function App() {
   const [editingPostId, setEditingPostId] = useState(null);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [storageError, setStorageError] = useState("");
+  const [authUser, setAuthUser] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+  const [adminDashboardOpen, setAdminDashboardOpen] = useState(false);
+  const [restriction, setRestriction] = useState(null);
+  const [inquiryBody, setInquiryBody] = useState("");
+  const [inquiryFile, setInquiryFile] = useState(null);
+  const [inquiryError, setInquiryError] = useState("");
+  const [inquiryBusy, setInquiryBusy] = useState(false);
+  const [inquiryNotice, setInquiryNotice] = useState("");
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) setStorageError(`Could not check account session: ${error.message}`);
+      setAuthUser(data.session?.user ?? null);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !authUser) {
+      setRestriction(null);
+      setIsAdmin(false);
+      return undefined;
+    }
+    let active = true;
+    const refreshAccountStatus = async () => {
+      try {
+        const { data, error } = await supabase.rpc("get_my_account_status");
+        if (!active) return;
+        if (error) {
+          setStorageError(`Could not check account restrictions: ${error.message}`);
+          return;
+        }
+        const account = Array.isArray(data) ? data[0] : data;
+        setRestriction(account?.status ? { status: account.status, expiresAt: account.expires_at } : null);
+        setIsAdmin(Boolean(account?.is_admin));
+      } catch (error) {
+        if (active) setStorageError(`Could not check account restrictions: ${error.message}`);
+      }
+    };
+    refreshAccountStatus();
+    const intervalId = window.setInterval(refreshAccountStatus, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [authUser]);
 
   useEffect(() => {
     try {
@@ -191,6 +246,53 @@ export default function App() {
 
   const linkedPuppy = (puppyId) => PUPPIES.find((puppy) => puppy.id === puppyId);
 
+  const submitInquiry = async (event) => {
+    event.preventDefault();
+    if (!supabase || !authUser || restriction) return;
+    setInquiryBusy(true);
+    setInquiryError("");
+    let attachmentPath;
+    try {
+      if (inquiryFile) {
+        const safeName = inquiryFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        attachmentPath = `${authUser.id}/${crypto.randomUUID()}-${safeName}`;
+        const { error: uploadError } = await supabase.storage
+          .from("client-media")
+          .upload(attachmentPath, inquiryFile, { contentType: inquiryFile.type, upsert: false });
+        if (uploadError) throw uploadError;
+      }
+      const { error } = await supabase.from("client_messages").insert({
+        sender_id: authUser.id,
+        body: inquiryBody.trim(),
+        attachment_path: attachmentPath ?? null,
+      });
+      if (error) {
+        if (attachmentPath) await supabase.storage.from("client-media").remove([attachmentPath]);
+        throw error;
+      }
+      setInquiryBody("");
+      setInquiryFile(null);
+      setInquiryPuppy(null);
+      setInquiryError("");
+      setInquiryNotice("Your message has been sent. We'll be in touch soon.");
+    } catch (error) {
+      setInquiryError(error.message);
+    } finally {
+      setInquiryBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) setStorageError(`Could not sign out: ${error.message}`);
+    else {
+      setAuthUser(null);
+      setIsAdmin(false);
+      setAdminDashboardOpen(false);
+      setAccountDialogOpen(false);
+    }
+  };
+
   return (
     <main className="site-shell">
       <header className="site-header">
@@ -209,8 +311,27 @@ export default function App() {
             ))}
           </select>
         </label>
+        <nav className="account-nav" aria-label="Account">
+          {isAdmin && <button className="manage-link" type="button" onClick={() => setAdminDashboardOpen(true)}>Admin dashboard</button>}
+          {authUser
+            ? <button className="manage-link" type="button" onClick={signOut}>Sign out</button>
+            : <button className="button button-secondary" type="button" onClick={() => setAccountDialogOpen(true)}>Sign in</button>}
+        </nav>
       </header>
 
+      {restriction && (
+        <section className="restriction-notice" role="alert">
+          <span className="restriction-icon" aria-hidden="true">!</span>
+          <div>
+            <h1>Account access restricted</h1>
+            <p>This Puppy Haven account is {restriction.status === "suspended" ? "temporarily suspended" : "restricted"}. You can’t sign in, send messages, or upload media while this restriction is active.</p>
+            {restriction.expiresAt && <p>Access is scheduled to resume {new Date(restriction.expiresAt).toLocaleString()}.</p>}
+            <p>If you believe this is a mistake, please contact the site administrator.</p>
+          </div>
+          <button className="button button-secondary" type="button" onClick={signOut}>Sign out</button>
+        </section>
+      )}
+      {!restriction && <>
       <section className="hero" id="top">
         <div className="hero-copy">
           <p className="eyebrow">A little love goes a long way</p>
@@ -255,7 +376,7 @@ export default function App() {
             <p className="eyebrow">From our little corner</p>
             <h2>Latest Updates</h2>
           </div>
-          <button className="manage-link" type="button" onClick={() => setManagePostsOpen(true)}>Manage Posts</button>
+          {isAdmin && <button className="manage-link" type="button" onClick={() => setManagePostsOpen(true)}>Manage Posts</button>}
         </div>
         {storageError && <p className="storage-error" role="alert">{storageError}</p>}
         <div className="updates-grid">
@@ -287,7 +408,7 @@ export default function App() {
 
       <footer className="site-footer">
         <span>Made with love at Puppy Haven</span>
-        <button className="footer-manage-link" type="button" onClick={() => setManagePostsOpen(true)}>Manage Posts</button>
+        {isAdmin && <button className="footer-manage-link" type="button" onClick={() => setManagePostsOpen(true)}>Manage Posts</button>}
       </footer>
 
       {selectedPuppy && (
@@ -305,20 +426,56 @@ export default function App() {
               <button className="button button-primary" type="button" onClick={() => {
                 setInquiryPuppy(selectedPuppy);
                 setSelectedPuppy(null);
-              }}>Start Adoption</button>
+                setInquiryError("");
+                if (!authUser) setAccountDialogOpen(true);
+              }}>Ask about adoption</button>
             </div>
           </section>
         </div>
       )}
 
-      {inquiryPuppy && (
+      {inquiryPuppy && authUser && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setInquiryPuppy(null);
+        }}>
+          <section className="dialog inquiry-dialog" role="dialog" aria-modal="true" aria-labelledby="inquiry-title">
+            <button className="dialog-close account-close" type="button" aria-label="Close adoption inquiry" onClick={() => setInquiryPuppy(null)}>×</button>
+            <p className="eyebrow">Let’s find a forever home</p>
+            <h2 id="inquiry-title">Ask about {inquiryPuppy.name}</h2>
+            <p className="account-description">Send a private message to Puppy Haven. You may attach one photo or video (up to 20 MB).</p>
+            <form className="account-form" onSubmit={submitInquiry}>
+              <label>Your message
+                <textarea rows={5} maxLength={5000} value={inquiryBody} onChange={(event) => setInquiryBody(event.target.value)} required placeholder={`Hello, I’d love to learn more about ${inquiryPuppy.name}.`} />
+              </label>
+              <label>Photo or video (optional)
+                <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  if (file && file.size > 20 * 1024 * 1024) {
+                    setInquiryFile(null);
+                    setInquiryError("Files must be 20 MB or smaller.");
+                  } else {
+                    setInquiryFile(file);
+                    setInquiryError("");
+                  }
+                }} />
+              </label>
+              {inquiryError && <p className="account-message" role="alert">{inquiryError}</p>}
+              <div className="form-actions">
+                <button className="button button-primary" type="submit" disabled={inquiryBusy || !supabase || Boolean(inquiryError)}>{inquiryBusy ? "Sending…" : "Send message"}</button>
+                <button className="button button-secondary" type="button" onClick={() => setInquiryPuppy(null)}>Cancel</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+      {inquiryNotice && (
         <div className="inquiry-notice" role="status">
-          <span><strong>Inquiry started:</strong> {inquiryPuppy.name} ({formatPrice(inquiryPuppy.baseUsd)})</span>
-          <button type="button" aria-label="Dismiss inquiry notice" onClick={() => setInquiryPuppy(null)}>×</button>
+          <span>{inquiryNotice}</span>
+          <button type="button" aria-label="Dismiss message confirmation" onClick={() => setInquiryNotice("")}>×</button>
         </div>
       )}
 
-      {managePostsOpen && (
+      {managePostsOpen && isAdmin && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) closeManager();
         }}>
@@ -360,6 +517,27 @@ export default function App() {
                 ))}
               </div>
             </div>
+          </section>
+        </div>
+      )}
+      </>}
+      {accountDialogOpen && (
+        <AccountDialog
+          supabase={supabase}
+          onClose={() => setAccountDialogOpen(false)}
+          onSignedIn={setAuthUser}
+        />
+      )}
+      {adminDashboardOpen && isAdmin && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setAdminDashboardOpen(false);
+        }}>
+          <section className="dialog admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+            <div className="manager-header">
+              <div><p className="eyebrow">Puppy Haven administration</p><h2 id="admin-title">Admin dashboard</h2></div>
+              <button className="dialog-close" type="button" aria-label="Close admin dashboard" onClick={() => setAdminDashboardOpen(false)}>×</button>
+            </div>
+            <ClientRestrictions supabase={supabase} />
           </section>
         </div>
       )}
