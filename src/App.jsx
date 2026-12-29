@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { POSTS, loadPosts, savePosts } from "./data/posts.js";
 import AccountDialog from "./components/AccountDialog.jsx";
 import ClientRestrictions from "./components/ClientRestrictions.jsx";
-import { supabase } from "./lib/supabase.js";
+import { supabase, supabaseConfigurationError } from "./lib/supabase.js";
 
 const MARKETS = [
   { code: "USD", symbol: "$", rate: 1, label: "United States" },
@@ -121,6 +121,7 @@ export default function App() {
   const [authUser, setAuthUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [adminDashboardOpen, setAdminDashboardOpen] = useState(false);
   const [restriction, setRestriction] = useState(null);
   const [inquiryBody, setInquiryBody] = useState("");
@@ -135,8 +136,12 @@ export default function App() {
       if (error) setStorageError(`Could not check account session: ${error.message}`);
       setAuthUser(data.session?.user ?? null);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setAuthUser(session?.user ?? null);
+      if (event === "PASSWORD_RECOVERY") {
+        setPasswordRecovery(true);
+        setAccountDialogOpen(true);
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -524,7 +529,12 @@ export default function App() {
       {accountDialogOpen && (
         <AccountDialog
           supabase={supabase}
-          onClose={() => setAccountDialogOpen(false)}
+          configurationError={supabaseConfigurationError}
+          recovery={passwordRecovery}
+          onClose={() => {
+            setAccountDialogOpen(false);
+            setPasswordRecovery(false);
+          }}
           onSignedIn={setAuthUser}
         />
       )}
