@@ -1,40 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
-
-function authErrorMessage(error) {
-  const message = error?.message || String(error);
-  const code = error?.code || "";
-
-  if (/failed to fetch|networkerror|network request failed|load failed/i.test(message)) {
-    return `Could not reach Supabase (${message}). Check the project URL, network/CORS access, and deployment environment variables, then try again.`;
-  }
-  if (/email_not_confirmed/i.test(code) || /email not confirmed/i.test(message)) {
-    return "Your email address has not been confirmed. Check your inbox for the confirmation link, then sign in.";
-  }
-  if (error?.status === 429 || /rate.?limit|too many requests|over_email_send_rate_limit|over_request_rate_limit/i.test(`${code} ${message}`)) {
-    return `Supabase is rate limiting this request: ${message}`;
-  }
-  return message;
-}
+import { authErrorMessage } from "../lib/authErrors.js";
 
 function getRedirectUrl() {
   return new URL("/", window.location.origin).toString();
 }
 
-export default function AccountDialog({ configurationError = "", onClose, onSignedIn, recovery = false, supabase }) {
+export default function AccountDialog({ configurationError = "", onClose, onSignedIn, supabase }) {
   const [mode, setMode] = useState("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-
-  useEffect(() => {
-    if (recovery) {
-      setMode("update-password");
-      setPassword("");
-      setMessage("");
-    }
-  }, [recovery]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -58,10 +35,8 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
         });
       } else if (mode === "forgot-password") {
         result = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-          redirectTo: getRedirectUrl(),
+          redirectTo: new URL("/reset-password", window.location.origin).toString(),
         });
-      } else {
-        result = await supabase.auth.updateUser({ password });
       }
 
       if (result.error) {
@@ -72,7 +47,7 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
       }
 
       if (mode === "forgot-password") {
-        setMessage("If an account exists for that address, a password reset link has been sent.");
+        setMessage("If an account exists for that address, a password reset link has been sent. Check your inbox and spam folder.");
         return;
       }
       if (mode === "sign-up" && !result.data.session) {
@@ -93,7 +68,6 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
     "sign-in": "Welcome back",
     "sign-up": "Create your account",
     "forgot-password": "Reset your password",
-    "update-password": "Choose a new password",
   }[mode];
 
   return (
@@ -105,21 +79,22 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
         <p className="eyebrow">Puppy Haven account</p>
         <h2 id="account-title">{title}</h2>
         <p className="account-description">
-          {mode === "update-password" ? "Enter a new password for your account." : "Sign in to contact us about an adoption."}
+          {mode === "forgot-password" ? "Enter the email address for your account and we’ll send a reset link." : "Sign in to contact us about an adoption."}
         </p>
         {!supabase && <p className="storage-error" role="alert">{configurationError || "Account access needs Supabase configuration. See the setup instructions in README."}</p>}
         <form className="account-form" onSubmit={submit}>
-          {mode !== "update-password" && (
-            <label>Email address<input type="email" autoComplete="email" value={email} disabled={busy} onChange={(event) => {
+          <label>
+            Email address
+            <input type="email" autoComplete="email" value={email} disabled={busy} onChange={(event) => {
               setEmail(event.target.value.trim());
               setMessage("");
-            }} required /></label>
-          )}
+            }} required />
+          </label>
           {mode !== "forgot-password" && (
             <label>Password<input
               type="password"
               autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-              minLength={mode === "sign-up" || mode === "update-password" ? 8 : undefined}
+              minLength={mode === "sign-up" ? 8 : undefined}
               value={password}
               disabled={busy}
               onChange={(event) => {
@@ -135,7 +110,6 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
               "sign-in": "Sign in",
               "sign-up": "Create account",
               "forgot-password": "Send reset link",
-              "update-password": "Save new password",
             }[mode]}
           </button>
         </form>
@@ -154,8 +128,11 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
             {mode === "sign-in" ? "New here? Create an account" : "Already have an account? Sign in"}
           </button>
         )}
-        {(mode === "forgot-password" || mode === "update-password") && (
-          <button className="manage-link account-switch" type="button" disabled={busy} onClick={onClose}>Back to the site</button>
+        {mode === "forgot-password" && (
+          <button className="manage-link account-switch" type="button" disabled={busy} onClick={() => {
+            setMode("sign-in");
+            setMessage("");
+          }}>Back to sign in</button>
         )}
       </section>
     </div>

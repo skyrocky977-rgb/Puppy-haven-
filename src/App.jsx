@@ -121,7 +121,6 @@ export default function App() {
   const [authUser, setAuthUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
-  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [adminDashboardOpen, setAdminDashboardOpen] = useState(false);
   const [restriction, setRestriction] = useState(null);
   const [inquiryBody, setInquiryBody] = useState("");
@@ -132,18 +131,28 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) return undefined;
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) setStorageError(`Could not check account session: ${error.message}`);
-      setAuthUser(data.session?.user ?? null);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    let active = true;
+    let authStateChanged = false;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      authStateChanged = true;
       setAuthUser(session?.user ?? null);
-      if (event === "PASSWORD_RECOVERY") {
-        setPasswordRecovery(true);
-        setAccountDialogOpen(true);
-      }
     });
-    return () => subscription.unsubscribe();
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active || authStateChanged) return;
+      if (error) {
+        setStorageError(`Could not check account session: ${error.message}`);
+        return;
+      }
+      setAuthUser(data.session?.user ?? null);
+    }).catch((error) => {
+      if (active) setStorageError(`Could not check account session: ${error.message}`);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -530,11 +539,7 @@ export default function App() {
         <AccountDialog
           supabase={supabase}
           configurationError={supabaseConfigurationError}
-          recovery={passwordRecovery}
-          onClose={() => {
-            setAccountDialogOpen(false);
-            setPasswordRecovery(false);
-          }}
+          onClose={() => setAccountDialogOpen(false)}
           onSignedIn={setAuthUser}
         />
       )}
