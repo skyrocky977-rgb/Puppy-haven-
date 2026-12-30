@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { POSTS, loadPosts, savePosts } from "./data/posts.js";
 import AccountDialog from "./components/AccountDialog.jsx";
 import ClientRestrictions from "./components/ClientRestrictions.jsx";
-import { supabase } from "./lib/supabase.js";
+import { supabase, supabaseConfigurationError } from "./lib/supabase.js";
 
 const MARKETS = [
   { code: "USD", symbol: "$", rate: 1, label: "United States" },
@@ -131,14 +131,28 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) return undefined;
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) setStorageError(`Could not check account session: ${error.message}`);
-      setAuthUser(data.session?.user ?? null);
-    });
+    let active = true;
+    let authStateChanged = false;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      authStateChanged = true;
       setAuthUser(session?.user ?? null);
     });
-    return () => subscription.unsubscribe();
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active || authStateChanged) return;
+      if (error) {
+        setStorageError(`Could not check account session: ${error.message}`);
+        return;
+      }
+      setAuthUser(data.session?.user ?? null);
+    }).catch((error) => {
+      if (active) setStorageError(`Could not check account session: ${error.message}`);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -524,6 +538,7 @@ export default function App() {
       {accountDialogOpen && (
         <AccountDialog
           supabase={supabase}
+          configurationError={supabaseConfigurationError}
           onClose={() => setAccountDialogOpen(false)}
           onSignedIn={setAuthUser}
         />
