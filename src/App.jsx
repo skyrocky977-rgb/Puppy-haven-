@@ -136,6 +136,7 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       authStateChanged = true;
       setAuthUser(session?.user ?? null);
+      setStorageError((current) => current.startsWith("Could not check account session:") ? "" : current);
     });
 
     supabase.auth.getSession().then(({ data, error }) => {
@@ -145,8 +146,11 @@ export default function App() {
         return;
       }
       setAuthUser(data.session?.user ?? null);
+      setStorageError((current) => current.startsWith("Could not check account session:") ? "" : current);
     }).catch((error) => {
-      if (active) setStorageError(`Could not check account session: ${error.message}`);
+      if (active && !authStateChanged) {
+        setStorageError(`Could not check account session: ${error.message}`);
+      }
     });
 
     return () => {

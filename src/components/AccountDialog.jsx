@@ -116,6 +116,7 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
         {mode === "sign-in" && (
           <button className="manage-link account-switch" type="button" disabled={busy} onClick={() => {
             setMode("forgot-password");
+            setPassword("");
             setMessage("");
           }}>Forgot your password?</button>
         )}
@@ -131,6 +132,7 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
         {mode === "forgot-password" && (
           <button className="manage-link account-switch" type="button" disabled={busy} onClick={() => {
             setMode("sign-in");
+            setPassword("");
             setMessage("");
           }}>Back to sign in</button>
         )}
