@@ -12,6 +12,13 @@ if (supabaseUrl && supabaseAnonKey) {
   try {
     const url = new URL(supabaseUrl);
     if (url.protocol === "https:" || url.protocol === "http:") {
+      const path = url.pathname.replace(/\/+$/, "");
+      if (path && path !== "/rest/v1") {
+        throw new Error("Use the Supabase project URL, not an API endpoint.");
+      }
+      url.pathname = "/";
+      url.search = "";
+      url.hash = "";
       supabase = createClient(url.toString().replace(/\/+$/, ""), supabaseAnonKey);
     } else {
       supabaseConfigurationError = "VITE_SUPABASE_URL must use HTTP or HTTPS.";

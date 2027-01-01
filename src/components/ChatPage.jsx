@@ -5,6 +5,7 @@ import ChatConversation from "./ChatConversation.jsx";
 import { supabase, supabaseConfigurationError } from "../lib/supabase.js";
 
 export default function ChatPage() {
+  const puppyName = new URLSearchParams(window.location.search).get("puppy");
   const [currentUser, setCurrentUser] = useState(null);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -74,7 +75,7 @@ export default function ChatPage() {
         <header className="chat-header">
           <a className="chat-back-link" href="/" aria-label="Return to Puppy Haven">‹</a>
           <div className="chat-avatar" aria-hidden="true">🐾</div>
-          <div className="chat-header-info"><strong>{isAdmin ? "Client messages" : "Puppy Haven"}</strong><span>Private adoption chat</span></div>
+          <div className="chat-header-info"><strong>{isAdmin ? "Client messages" : "Puppy Haven"}</strong><span>{puppyName ? `Asking about ${puppyName} · private chat` : "Private adoption chat"}</span></div>
           {currentUser && <button className="chat-signout" type="button" onClick={signOut}>Sign out</button>}
         </header>
         {!supabase && <p className="chat-route-notice" role="alert">{supabaseConfigurationError}</p>}
@@ -89,7 +90,7 @@ export default function ChatPage() {
           <section className="chat-route-welcome">
             <div className="chat-avatar" aria-hidden="true">🐾</div>
             <h1>Chat with Puppy Haven</h1>
-            <p>Sign in or create an account to send private messages about adopting a puppy.</p>
+            <p>Sign in or create an account to send private messages{puppyName ? ` about ${puppyName}` : " about adopting a puppy"}.</p>
             <button className="chat-route-signin" type="button" onClick={() => setAccountDialogOpen(true)}>Sign in to chat</button>
           </section>
         ) : null}

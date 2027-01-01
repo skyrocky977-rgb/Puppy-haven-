@@ -6,7 +6,7 @@ function getRedirectUrl() {
 }
 
 export default function AccountDialog({ configurationError = "", onClose, onSignedIn, supabase }) {
-  const [mode, setMode] = useState("sign-in");
+  const [mode, setMode] = useState("options");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -65,6 +65,7 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
   };
 
   const title = {
+    options: "Welcome to Puppy Haven",
     "sign-in": "Welcome back",
     "sign-up": "Create your account",
     "forgot-password": "Reset your password",
@@ -79,10 +80,15 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
         <p className="eyebrow">Puppy Haven account</p>
         <h2 id="account-title">{title}</h2>
         <p className="account-description">
-          {mode === "forgot-password" ? "Enter the email address for your account and we’ll send a reset link." : "Sign in to contact us about an adoption."}
+          {mode === "options" ? "Sign in or create an account to save favorites and chat with our team." : mode === "forgot-password" ? "Enter the email address for your account and we’ll send a reset link." : "Sign in to contact us about an adoption."}
         </p>
         {!supabase && <p className="storage-error" role="alert">{configurationError || "Account access needs Supabase configuration. See the setup instructions in README."}</p>}
-        <form className="account-form" onSubmit={submit}>
+        {mode === "options" ? (
+          <div className="account-actions">
+            <button className="button button-secondary" type="button" onClick={() => setMode("sign-in")}>Log in</button>
+            <button className="button button-primary" type="button" onClick={() => setMode("sign-up")}>Join</button>
+          </div>
+        ) : <form className="account-form" onSubmit={submit}>
           <label>
             Email address
             <input type="email" autoComplete="email" value={email} disabled={busy} onChange={(event) => {
@@ -112,7 +118,12 @@ export default function AccountDialog({ configurationError = "", onClose, onSign
               "forgot-password": "Send reset link",
             }[mode]}
           </button>
-        </form>
+        </form>}
+        <div className="account-divider"><span>For our partners</span></div>
+        <button className="manage-link breeder-login" type="button" disabled={busy} onClick={() => {
+          setMode("sign-in");
+          setMessage("");
+        }}>Breeder / admin login</button>
         {mode === "sign-in" && (
           <button className="manage-link account-switch" type="button" disabled={busy} onClick={() => {
             setMode("forgot-password");
