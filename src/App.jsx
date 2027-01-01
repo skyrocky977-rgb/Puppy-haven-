@@ -15,6 +15,26 @@ const MARKETS = [
   { code: "JMD", symbol: "J$", rate: 156, label: "Jamaica" },
 ];
 
+function getSocialProfileUrl(configuredUrl, fallback, variableName) {
+  if (!configuredUrl) return fallback;
+  try {
+    const url = new URL(configuredUrl);
+    if (url.protocol === "https:") return url.href;
+  } catch (error) {
+    console.warn(`Ignoring invalid ${variableName}; using the default social link.`, error);
+    return fallback;
+  }
+  console.warn(`Ignoring non-HTTPS ${variableName}; using the default social link.`);
+  return fallback;
+}
+
+const SOCIAL_PROFILES = [
+  { name: "TikTok", url: getSocialProfileUrl(import.meta.env.VITE_TIKTOK_PROFILE_URL, "https://www.tiktok.com/", "VITE_TIKTOK_PROFILE_URL") },
+  { name: "Facebook", url: getSocialProfileUrl(import.meta.env.VITE_FACEBOOK_PROFILE_URL, "https://www.facebook.com/", "VITE_FACEBOOK_PROFILE_URL") },
+  { name: "Telegram", url: getSocialProfileUrl(import.meta.env.VITE_TELEGRAM_PROFILE_URL, "https://t.me/", "VITE_TELEGRAM_PROFILE_URL") },
+  { name: "Instagram", url: getSocialProfileUrl(import.meta.env.VITE_INSTAGRAM_PROFILE_URL, "https://www.instagram.com/", "VITE_INSTAGRAM_PROFILE_URL") },
+];
+
 const PUPPIES = [
   {
     id: 1,
@@ -266,14 +286,20 @@ export default function App() {
         const { data, error } = await supabase.rpc("get_my_account_status");
         if (!active) return;
         if (error) {
-          setStorageError(`Could not check account restrictions: ${error.message}`);
+          console.error("Could not check account restrictions:", error.message);
+          setRestriction(null);
+          setIsAdmin(false);
           return;
         }
         const account = Array.isArray(data) ? data[0] : data;
         setRestriction(account?.status ? { status: account.status, expiresAt: account.expires_at } : null);
         setIsAdmin(Boolean(account?.is_admin));
       } catch (error) {
-        if (active) setStorageError(`Could not check account restrictions: ${error.message}`);
+        if (active) {
+          console.error("Could not check account restrictions:", error.message);
+          setRestriction(null);
+          setIsAdmin(false);
+        }
       }
     };
     refreshAccountStatus();
@@ -561,6 +587,25 @@ export default function App() {
     }
   };
 
+  const shareWebsite = async () => {
+    const shareData = {
+      title: "Puppy Haven",
+      text: "Meet your forever friend at Puppy Haven.",
+      url: window.location.origin,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
+      }
+      if (!navigator.clipboard?.writeText) throw new Error("Sharing and clipboard access are unavailable in this browser.");
+      await navigator.clipboard.writeText(shareData.url);
+      setInquiryNotice("Puppy Haven link copied. Share it with a friend.");
+    } catch (error) {
+      if (error.name !== "AbortError") setInquiryNotice(`Could not share the website link: ${error.message}`);
+    }
+  };
+
   return (
     <main className="site-shell" id="top">
       <div className="announcement-bar"><span>Thoughtful puppy delivery, nationwide and worldwide.</span> <a href="#delivery">Learn about delivery</a></div>
@@ -585,11 +630,18 @@ export default function App() {
             ))}
           </select>
         </label>
-        <nav className="account-nav" aria-label="Account">
+        <nav className="account-nav" aria-label="Account and chat">
           <button className="icon-button favorite-nav" type="button" aria-label="Show favorites" onClick={() => {
             setFilter("Favorites");
             document.getElementById("puppies")?.scrollIntoView({ behavior: "smooth" });
           }}>♡ <span>{favorites.length}</span></button>
+          <a className="header-chat-link" href="/chat" aria-label="Chat with us">
+            <svg className="header-chat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 7.4 7.4 0 0 1-3.6-.9L4 20l1.9-4.2a7.4 7.4 0 0 1-.9-3.6 7.5 7.5 0 1 1 15 0Z" />
+            </svg>
+            <span className="header-chat-full">Chat with us</span>
+            <span className="header-chat-short" aria-hidden="true">Chat</span>
+          </a>
           <button className="account-button" type="button" onClick={() => {
             setAccountDialogOpen(true);
           }}>{authUser ? "My account" : "Account"}</button>
@@ -691,9 +743,29 @@ export default function App() {
         </div>
       </section>
 
+      <section className="social-footer" aria-labelledby="social-footer-title">
+        <div className="social-footer-heading">
+          <div>
+            <p className="eyebrow">Stay connected</p>
+            <h2 id="social-footer-title">Follow Puppy Haven</h2>
+          </div>
+          <button className="button button-secondary social-native-share" type="button" onClick={shareWebsite}>Share website</button>
+        </div>
+        <nav className="social-profile-links" aria-label="Social media profiles">
+          {SOCIAL_PROFILES.map((profile) => (
+            <a className="social-link" key={profile.name} href={profile.url} target="_blank" rel="noopener noreferrer">
+              <span>{profile.name}</span><span aria-hidden="true">↗</span>
+            </a>
+          ))}
+        </nav>
+        <div className="social-share-links" aria-label="Share Puppy Haven">
+          <a className="social-link" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.origin)}`} target="_blank" rel="noopener noreferrer">Share on Facebook <span aria-hidden="true">↗</span></a>
+          <a className="social-link" href={`https://t.me/share/url?url=${encodeURIComponent(window.location.origin)}&text=${encodeURIComponent("Puppy Haven")}`} target="_blank" rel="noopener noreferrer">Share on Telegram <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
       <footer className="site-footer">
         <span>Made with love at Puppy Haven</span>
-        <a href="/chat">Chat with us</a>
         {isAdmin && <button className="footer-manage-link" type="button" onClick={() => setManagePostsOpen(true)}>Manage puppies</button>}
       </footer>
 

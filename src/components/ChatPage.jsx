@@ -10,6 +10,7 @@ export default function ChatPage() {
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [restriction, setRestriction] = useState(null);
+  const [statusCheckWarning, setStatusCheckWarning] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -41,20 +42,30 @@ export default function ChatPage() {
     if (!supabase || !currentUser) {
       setIsAdmin(false);
       setRestriction(null);
+      setStatusCheckWarning(false);
       return undefined;
     }
     let active = true;
     supabase.rpc("get_my_account_status").then(({ data, error: statusError }) => {
       if (!active) return;
       if (statusError) {
-        setError(`Could not check account restrictions: ${statusError.message}`);
+        console.error("Could not check account restrictions:", statusError.message);
+        setIsAdmin(false);
+        setRestriction(null);
+        setStatusCheckWarning(true);
         return;
       }
       const status = Array.isArray(data) ? data[0] : data;
       setIsAdmin(Boolean(status?.is_admin));
       setRestriction(status?.status ? status : null);
+      setStatusCheckWarning(false);
     }).catch((statusError) => {
-      if (active) setError(`Could not check account restrictions: ${statusError.message}`);
+      if (active) {
+        console.error("Could not check account restrictions:", statusError.message);
+        setIsAdmin(false);
+        setRestriction(null);
+        setStatusCheckWarning(true);
+      }
     });
     return () => { active = false; };
   }, [currentUser]);
@@ -80,6 +91,7 @@ export default function ChatPage() {
         </header>
         {!supabase && <p className="chat-route-notice" role="alert">{supabaseConfigurationError}</p>}
         {error && <p className="chat-route-notice" role="alert">{error}</p>}
+        {statusCheckWarning && <p className="chat-status-note" role="status">Account status is temporarily unavailable. Message permissions remain protected by the server.</p>}
         {restriction ? (
           <p className="chat-route-notice" role="alert">This account is restricted from sending messages and uploading media.</p>
         ) : currentUser && supabase ? (
